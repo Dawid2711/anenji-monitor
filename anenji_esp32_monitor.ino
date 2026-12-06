@@ -42,6 +42,11 @@
      /history wysyła dodatkowo tablicę "bt". Dane 5 min i 1 h zapisywane w osobnym pliku
      /histbt.bin (stare pliki hist.bin/histh2.bin bez zmian - powrót do starszej wersji
      nie kasuje historii). Starsze dane (sprzed aktualizacji) mają ładowanie = 0.
+
+  ===== Poprawki 06.12.2026 (wersja 2026.12.06.1) =====
+  8. Stabilniejsze WiFi przy słabym zasięgu (ESP w piwnicy): wyłączone usypianie radia
+     (WiFi.setSleep(false)), maksymalna moc nadawania, ponowna próba połączenia co 30 s
+     przy zerwaniu, restart mDNS (anenji.local) po odzyskaniu połączenia.
 */
 
 #include <WiFi.h>
@@ -58,7 +63,7 @@
 #include <WiFiClientSecure.h>
 #include <esp_ota_ops.h>
 
-const char* FW_VER = "2026.12.01.1";   // poprawki z 01.12.2026 - opis na górze pliku
+const char* FW_VER = "2026.12.06.1";   // poprawki z 06.12.2026 - opis na górze pliku
 
 // ====== Ochrona przed wadliwą aktualizacją (automatyczny powrót do poprzedniej wersji) ======
 // Po aktualizacji nowa wersja startuje "na próbę". Jeśli zawiesi się/zrestartuje, zanim
@@ -2349,6 +2354,8 @@ void wifiStart() {
   String wp  = prefs.getString("wpass", "");
   WiFi.persistent(false);
   WiFi.mode(WIFI_STA);
+  WiFi.setSleep(false);                    // 06.12.2026: bez usypiania radia - szybsza odpowiedź WWW
+  WiFi.setTxPower(WIFI_POWER_19_5dBm);     // 06.12.2026: maksymalna moc nadawania (słaby zasięg)
   WiFi.setAutoReconnect(true);
   if (ws_.length()) {
     WiFi.begin(ws_.c_str(), wp.c_str());
@@ -2365,9 +2372,19 @@ void wifiStart() {
 }
 
 // AP startuje po 5 min bez WiFi i wyłącza się po 1 min stabilnego połączenia z routerem
+// 06.12.2026: przy braku WiFi ponowna próba co 30 s (samo autoReconnect czasem "zawisa"),
+// po odzyskaniu połączenia restart mDNS, żeby anenji.local znów działało.
 void wifiWatch() {
-  static unsigned long discSince = 0, connSince = 0;
+  static unsigned long discSince = 0, connSince = 0, lastTry = 0;
+  static bool wasConn = true;
   if (WiFi.status() == WL_CONNECTED) {
+    if (!wasConn) {
+      wasConn = true;
+      WiFi.setSleep(false);
+      MDNS.end();
+      if (MDNS.begin("anenji")) MDNS.addService("http", "tcp", 80);
+      Serial.println("WiFi odzyskane");
+    }
     discSince = 0;
     if (apActive) {
       if (!connSince) connSince = millis();
@@ -2381,6 +2398,11 @@ void wifiWatch() {
     return;
   }
   connSince = 0;
+  wasConn = false;
+  if (millis() - lastTry > 30000UL && prefs.getString("wssid", "").length()) {
+    lastTry = millis();
+    WiFi.reconnect();
+  }
   if (apActive) return;
   if (!discSince) discSince = millis();
   if (millis() - discSince > 300000UL) startAp();
