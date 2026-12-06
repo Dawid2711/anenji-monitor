@@ -19,11 +19,17 @@ Communicates via **RS485 (Modbus RTU)**, serves a **web UI**, and supports **Git
 |---------|-------------|
 | **Live view (WebSocket)** | Inverter read every 1 s, pushed to browser via WebSocket (port 81) — instant updates without refresh |
 | **Energy flow diagram** | Animated SVG: PV → battery / grid / house, colored dash-dot arrows (visible in light/dark mode) |
-| **24 h history** | 5-min resolution chart (PV / load / grid) — always visible on Dashboard |
-| **Extended history** | Ranges: 15 min, 1 h, 6 h, 24 h, 7 d, 30 d, 90 d, 1 yr + modes: all / PV only / load only / grid only |
+| **24 h history** | 5-min resolution chart (PV / load / grid / battery charging) — always visible on Dashboard |
+| **Extended history** | Ranges: 15 min, 1 h, 6 h, 24 h, 7 d, 30 d, 90 d, 1 yr + modes: all / PV only / load only / grid only / battery only |
 | **7/30 day & monthly production** | Bar charts with autarky % |
 | **CSV Export** | Download full daily history as CSV |
 | **PV → Battery counter** | `pv_bat_wh` — energy from panels used to charge battery (kWh) |
+| **Battery charging chart** | Green series "Battery charging" [W] on all charts (charging only, discharge = 0) |
+| **Lifetime counters** | Total PV production, house consumption, grid import and autarky since a given date (`/totals.bin`) |
+| **Update banner** | Bar at the top of the page when a newer version is on GitHub |
+| **WiFi signal indicator** | Bars + dBm in the header (green ≥ −67, yellow ≥ −75, red weaker) |
+| **Diagnostics** | Settings → WiFi: uptime, last reset reason, WiFi drops since boot, channel, free RAM |
+| **Stable WiFi** | No radio sleep, max TX power, reconnect every 30 s, mDNS restart after reconnect |
 | **GitHub OTA** | Version check: on boot (~90 s) + daily at 12:00 + manual "Flash from GitHub" (HTTPS, streaming, 2 KB buffer, 20 s timeout) |
 | **Auto-rollback OTA** | New version runs "on trial" — auto-confirms after 60 s with WiFi or 10 min offline; on failure bootloader rolls back |
 | **AP / STA mode** | No WiFi for 5 min → starts AP `ANENJI-SETUP` / `anenji1234` → `192.168.4.1`; disables AP after 1 min stable connection |
@@ -67,7 +73,7 @@ MAX485 GND ──► GND ESP32
 | **Modbus** | Built-in `MiniModbus` (Modbus RTU 0x03/0x04, short timeout, block read) — no external library since 2026.11.25.1 |
 | **Web Server** | `WebServer` (ESP32, port 80) + `ESPmDNS` (`anenji.local`) |
 | **WebSocket** | `WebSocketsServer` (port 81, heartbeat 15 s) — live push to browser |
-| **Filesystem** | `LittleFS` (state.bin, hist.bin, histh2.bin, days.bin) |
+| **Filesystem** | `LittleFS` (state.bin, hist.bin, histh2.bin, histbt.bin, days.bin, totals.bin) |
 | **HTTPS OTA** | `WiFiClientSecure` + `HTTPClient` (streaming, 2 KB buffer, 20 s timeout) |
 | **Auto-rollback** | `esp_ota_mark_app_valid_cancel_rollback()` after 60 s (WiFi) / 10 min (offline) |
 | **Time** | `configTzTime` (NTP: pool.ntp.org, time.google.com, CET/CEST) |
@@ -90,23 +96,26 @@ MAX485 GND ──► GND ESP32
   - Autarky % and PV/Load %
 - **Daily stats**: Production, Consumption, Grid import, **PV → Battery (kWh)**, Autarky
 - **Inverter details**: Battery V/A, Temp, Grid AC V/Hz, Output V
-- **24 h history** (SVG, 3 series, dash-dot grid, Y axis in kW)
+- **Header**: WiFi signal indicator, LIVE/DEMO, inverter status, theme
+- **Lifetime counters**: PV, consumption, grid import, autarky
+- **24 h history** (SVG, 4 series incl. battery charging, dash-dot grid, Y axis in kW)
 - **7 day production** (bars, today = yellow)
 
 ### History (tab)
 - **Range selector**: 15 min → 1 yr
-- **Mode selector**: All / PV only / Load only / Grid only
+- **Mode selector**: All / PV only / Load only / Grid only / Battery only
 - **Chart with tooltip & crosshair** (click = fullscreen, touch = values)
 - **7 day / 30 day / Monthly / Days table** + CSV button + Clear history
 
 ### Settings
-- **WiFi**: scan, SSID, password, save + restart
+- **WiFi**: scan, SSID, password, save + restart, **diagnostics** (uptime, reset reason, WiFi drops, RAM)
 - **Modbus**: ID, baud, address offset, battery current direction, current offset
 - **Register scanner**: from address, count, results table
 - **Signal registers**: per signal — enabled, address, type (Holding/Input), scale, sign
 - **GitHub OTA**: user, repo, enable check, buttons: Check / Flash
 - **File OTA**: pick `.ino.bin`, OTA password, progress bar
 - **Change OTA password**
+- **Reset lifetime counters** (password `usun`)
 
 ---
 
@@ -128,7 +137,7 @@ MAX485 GND ──► GND ESP32
 ## 🔧 GitHub OTA Configuration
 
 On GitHub (branch `main`) two files are required:
-- `version.txt` — single line: `2026.11.24.7`
+- `version.txt` — single line, e.g. `2026.12.06.3`
 - `firmware.bin` — compiled `.ino.bin` (Arduino: *Sketch → Export compiled Binary*)
 
 **Order:** upload `firmware.bin` first, then `version.txt`.  
@@ -144,7 +153,9 @@ Manual: *Settings → Check update* → *Flash from GitHub* (requires OTA passwo
 | `/state.bin` | Daily state: `pv_wh, load_wh, grid_wh, pv_bat_wh, daysKwh[7], curDay, curDate` |
 | `/hist.bin` | 5-min × 288 (24 h): `pv[], ld[], gr[]` + epoch |
 | `/histh2.bin` | 1-h × 720 (30 d): `pv[], ld[], gr[]` + epoch |
+| `/histbt.bin` | Battery charging history: 5-min × 288 + 1-h × 720 (separate file, older firmware ignores it) |
 | `/days.bin` | Daily sums (DayRec): `date, pv, load, grid` (up to 1000 records) |
+| `/totals.bin` | Lifetime counters base (saved at midnight) |
 
 ### Three History Buffers (RAM → LittleFS)
 - **30 s × 120 = 1 h** (`hist_s_*`) — RAM only, for 15 min / 1 h charts
@@ -172,6 +183,13 @@ Toolbar button **LIVE/DEMO**. DEMO generates sinusoidal data (day/night, clouds,
 
 | Version | Date | Key Changes |
 |---------|------|-------------|
+| **2026.12.06.3** | 2026-12-06 | Diagnostics in Settings → WiFi (uptime, reset reason, WiFi drops, RAM) |
+| **2026.12.06.2** | 2026-12-06 | WiFi signal indicator in the header |
+| **2026.12.06.1** | 2026-12-06 | More stable WiFi with weak signal (no sleep, max TX power, reconnect, mDNS restart) |
+| **2026.12.01.1** | 2026-12-01 | Battery charging series on all charts, `/histbt.bin` |
+| **2026.11.26.2** | 2026-11-26 | Lifetime counters on Dashboard, `/totals.bin` |
+| **2026.11.26.1** | 2026-11-26 | "Update available" banner |
+| **2026.11.25.1** | 2026-11-25 | Built-in MiniModbus (short timeout, web UI no longer freezes without inverter), block read, zeros in history without readings |
 | **2026.11.24.7** | 2026-11-23 | Light theme: visible dash-dot grid, improved contrast; firmware.bin from new build path |
 | **2026.11.24.5** | 2026-11-21 | Y-axis grid and series lines as dash-dot (5 5 / 5 3) |
 | **2026.11.24.4** | 2026-11-21 | Separated Dashboard vs History charts (unique IDs), no conflicts |
@@ -198,7 +216,7 @@ If you fix something useful — PR welcome! 🙌
 
 > **Author:** Dawid (GitHub: [@Dawid2711](https://github.com/Dawid2711))  
 > **Repo:** `github.com/Dawid2711/anenji-monitor`  
-> **Version:** `2026.11.24.7` (format `YYYY.MM.DD.N` — N-th patch of that day)
+> **Version:** `2026.12.06.3` (format `YYYY.MM.DD.N` — N-th patch of that day)
 
 ---
 
@@ -217,11 +235,17 @@ Komunikacja przez **RS485 (Modbus RTU)**, własny **web-serwer** i **aktualizacj
 |---------|------|
 | **Podgląd na żywo (WebSocket)** | Odczyt falownika co 1 s, dane wypychane do przeglądarki przez WebSocket (port 81) — natychmiastowa aktualizacja bez odświeżania |
 | **Przepływ energii** | Animowany schemat: PV → bateria / sieć / dom, z kolorowymi strzałkami (dash-dot w trybie jasnym) |
-| **Historia 24 h** | Wykres co 5 min (PV / obciążenie / sieć) — zawsze widoczny na pulpicie |
-| **Historia rozbudowana** | Zakresy: 15 min, 1 h, 6 h, 24 h, 7 d, 30 d, 90 d, 1 rok + tryby: wszystkie / tylko PV / tylko obciążenie / tylko sieć |
+| **Historia 24 h** | Wykres co 5 min (PV / obciążenie / sieć / ładowanie baterii) — zawsze widoczny na pulpicie |
+| **Historia rozbudowana** | Zakresy: 15 min, 1 h, 6 h, 24 h, 7 d, 30 d, 90 d, 1 rok + tryby: wszystkie / tylko PV / tylko obciążenie / tylko sieć / tylko bateria |
 | **Produkcja 7 dni / 30 dni / miesiące** | Słupkowe wykresy dzienne i miesięczne z autarkią |
 | **CSV Export** | Pobierz pełną historię dzienną jako CSV |
-| **PV → Bateria** | Nowy licznik `pv_bat_wh` — ile energii z paneli poszło do ładowania baterii (kWh) |
+| **PV → Bateria** | Licznik `pv_bat_wh` — ile energii z paneli poszło do ładowania baterii (kWh) |
+| **Ładowanie baterii na wykresach** | Zielona seria „Ładowanie baterii” [W] na wszystkich wykresach (tylko ładowanie, rozładowanie = 0) |
+| **Liczniki całkowite** | Łączna produkcja PV, zużycie domu, pobór z sieci i autarkia od wybranej daty (`/totals.bin`) |
+| **Pasek aktualizacji** | Pasek na górze strony, gdy na GitHubie jest nowsza wersja |
+| **Wskaźnik zasięgu WiFi** | Kreski + dBm w nagłówku (zielony ≥ −67, żółty ≥ −75, czerwony słabszy) |
+| **Diagnostyka** | Ustawienia → WiFi: czas od startu, przyczyna restartu, zerwania WiFi od startu, kanał, wolny RAM |
+| **Stabilne WiFi** | Bez usypiania radia, maks. moc nadawania, ponowne łączenie co 30 s, restart mDNS po odzyskaniu sieci |
 | **OTA z GitHuba** | Sprawdzanie wersji: po starcie (~90 s) i codziennie o 12:00 + ręczne „Wgraj z GitHuba” (HTTPS, streaming, 2 KB buffer, 20 s timeout) |
 | **Auto-rollback OTA** | Nowa wersja startuje "na próbę" — auto-zatwierdza po 60 s z WiFi lub 10 min bez WiFi; przy awarii bootloader wraca do poprzedniej wersji |
 | **Tryb AP / STA** | Jeśli brak WiFi 5 min — podnosi AP `ANENJI-SETUP` / `anenji1234` → `192.168.4.1`; wyłącza AP po 1 min stabilnym połączeniu |
@@ -265,7 +289,7 @@ MAX485 GND ──► GND ESP32
 | **Modbus** | Wbudowany `MiniModbus` (Modbus RTU 0x03/0x04, krótki timeout, odczyt blokiem) — bez zewnętrznej biblioteki od 2026.11.25.1 |
 | **Web Server** | `WebServer` (ESP32, port 80) + `ESPmDNS` (`anenji.local`) |
 | **WebSocket** | `WebSocketsServer` (port 81, heartbeat 15 s) — live push do przeglądarki |
-| **System plików** | `LittleFS` (state.bin, hist.bin, histh2.bin, days.bin) |
+| **System plików** | `LittleFS` (state.bin, hist.bin, histh2.bin, histbt.bin, days.bin, totals.bin) |
 | **HTTPS OTA** | `WiFiClientSecure` + `HTTPClient` (streaming, 2 KB buffer, 20 s timeout) |
 | **Auto-rollback** | `esp_ota_mark_app_valid_cancel_rollback()` po 60 s (WiFi) / 10 min (offline) |
 | **Czas** | `configTzTime` (NTP: pool.ntp.org, time.google.com, strefa CET/CEST) |
@@ -288,23 +312,26 @@ MAX485 GND ──► GND ESP32
   - Autarkia % i PV/obciążenie %
 - **Statystyki dzienne**: Produkcja, Zużycie, Pobór z sieci, **PV → Bateria (kWh)**, Autarkia
 - **Szczegóły falownika**: Bateria V/A, Temp, Sieć AC V/Hz, Wyjście V
-- **Historia 24 h** (wykres SVG, 3 serie, siatka dash-dot, os Y w kW)
+- **Nagłówek**: wskaźnik zasięgu WiFi, LIVE/DEMO, stan falownika, motyw
+- **Liczniki całkowite**: PV, zużycie, pobór z sieci, autarkia
+- **Historia 24 h** (wykres SVG, 4 serie z ładowaniem baterii, siatka dash-dot, oś Y w kW)
 - **Produkcja 7 dni** (słupki, dzisiaj = żółty)
 
 ### Historia (zakładka)
 - **Wybór zakresu**: 15 min → 1 rok
-- **Wybór trybu**: Wszystkie / Tylko PV / Tylko Obciążenie / Tylko Sieć
+- **Wybór trybu**: Wszystkie / Tylko PV / Tylko Obciążenie / Tylko Sieć / Tylko Bateria
 - **Wykres z tooltipem i crosshair** (klik = pełny ekran, dotyk = wartości)
 - **Produkcja 7 dni / 30 dni / Miesiące / Dni (tabela)** + przycisk CSV + Wyczyść historię
 
 ### Ustawienia
-- **WiFi**: skan, SSID, hasło, zapis + restart
+- **WiFi**: skan, SSID, hasło, zapis + restart, **diagnostyka** (czas pracy, przyczyna restartu, zerwania WiFi, RAM)
 - **Modbus**: ID, baud, offset adresów, kierunek prądu baterii, korekta prądu
 - **Skaner rejestrów**: od adresu, ile, wyniki w tabeli
 - **Rejestry sygnałów**: dla każdego — włączony, adres, typ (Holding/Input), skala, znak
 - **GitHub OTA**: user, repo, włącz sprawdzanie, przyciski: Sprawdź / Wgraj
 - **OTA plikiem**: wybierz `.ino.bin`, hasło OTA, pasek postępu
 - **Zmiana hasła OTA**
+- **Zerowanie liczników całkowitych** (hasło `usun`)
 
 ---
 
@@ -326,7 +353,7 @@ MAX485 GND ──► GND ESP32
 ## 🔧 Konfiguracja GitHub OTA (automatyczne aktualizacje)
 
 W repozytorium na GitHubie (branch `main`) muszą być dwa pliki:
-- `version.txt` — jedna linia: `2026.11.24.7`
+- `version.txt` — jedna linia, np. `2026.12.06.3`
 - `firmware.bin` — skompilowany `.ino.bin` (Arduino: *Szkic → Eksportuj skompilowany plik binarny*)
 
 **Kolejność:** najpierw `firmware.bin`, potem `version.txt`.  
@@ -342,7 +369,9 @@ Ręcznie: *Ustawienia → Sprawdź aktualizację* → *Wgraj z GitHuba* (wymaga 
 | `/state.bin` | Stan dzienny: `pv_wh, load_wh, grid_wh, pv_bat_wh, daysKwh[7], curDay, curDate` |
 | `/hist.bin` | Historia 5-min × 288 (24 h): `pv[], ld[], gr[]` + epoch |
 | `/histh2.bin` | Historia 1-h × 720 (30 dni): `pv[], ld[], gr[]` + epoch |
+| `/histbt.bin` | Historia ładowania baterii: 5-min × 288 + 1-h × 720 (osobny plik, starsze wersje go ignorują) |
 | `/days.bin` | Sumy dzienne (DayRec): `date, pv, load, grid` (do 1000 rekordów) |
+| `/totals.bin` | Baza liczników całkowitych (zapis o północy) |
 
 ### Trzy bufora historii (RAM → LittleFS)
 - **30 sekund × 120 = 1 h** (`hist_s_*`) — tylko RAM, dla wykresów 15 min / 1 h
@@ -370,8 +399,15 @@ W pasku narzędzi przycisk **LIVE/DEMO**. W DEMO generowane są sinusoidalne dan
 
 | Wersja | Data | Główne zmiany |
 |--------|------|---------------|
+| **2026.12.06.3** | 2026-12-06 | Diagnostyka w Ustawienia → WiFi (czas pracy, przyczyna restartu, zerwania WiFi, RAM) |
+| **2026.12.06.2** | 2026-12-06 | Wskaźnik zasięgu WiFi w nagłówku |
+| **2026.12.06.1** | 2026-12-06 | Stabilniejsze WiFi przy słabym zasięgu (bez usypiania, maks. moc, ponowne łączenie, restart mDNS) |
+| **2026.12.01.1** | 2026-12-01 | Ładowanie baterii na wszystkich wykresach, `/histbt.bin` |
+| **2026.11.26.2** | 2026-11-26 | Liczniki całkowite na Pulpicie, `/totals.bin` |
+| **2026.11.26.1** | 2026-11-26 | Pasek „Dostępna aktualizacja” |
+| **2026.11.25.1** | 2026-11-25 | Wbudowany MiniModbus (krótki timeout, strona nie zawiesza się bez falownika), odczyt blokiem, zera w historii bez odczytów |
 | **2026.11.24.7** | 2026-11-23 | Light theme: widoczne dash-dot siatki, poprawiony kontrast; firmware.bin z nową ścieżką build |
-| **2026.11.24.5** | 2026-11-21 | Siatekka osi Y i linie serii jako dash-dot (5 5 / 5 3) |
+| **2026.11.24.5** | 2026-11-21 | Siatka osi Y i linie serii jako dash-dot (5 5 / 5 3) |
 | **2026.11.24.4** | 2026-11-21 | Rozdzielone wykresy Pulpit vs Historia (unikalne ID), brak konfliktów |
 | **2026.11.24.3** | 2026-11-21 | `pv_bat_wh` (PV→Bateria kWh), fallback zapisu historii przy braku Modbus |
 | **2026.11.24.1** | 2026-11-21 | Pełny ekran wykresów z tooltipem, poprawki motywów, OTA robust |
@@ -396,4 +432,4 @@ Jeśli poprawisz coś sensownego — PR mile widziany! 🙌
 
 > **Autor:** Dawid (GitHub: [@Dawid2711](https://github.com/Dawid2711))  
 > **Repo:** `github.com/Dawid2711/anenji-monitor`  
-> **Wersja:** `2026.11.24.7` (format `YYYY.MM.DD.N` — N-ta poprawka tego dnia)
+> **Wersja:** `2026.12.06.3` (format `YYYY.MM.DD.N` — N-ta poprawka tego dnia)
