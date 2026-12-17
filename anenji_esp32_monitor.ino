@@ -60,6 +60,9 @@
      Start od SOC falownika, sama kalibracja do 100%, gdy napięcie >= 3,45 V/ogniwo
      (24 V -> 27,6 V) i prąd ładowania < 3% pojemności przez 2 min.
      Stan zapisywany w NVS co 10 min. /data wysyła "se" (własny SOC, -1 = brak), "bah", "bnv".
+  12. (2026.12.17.1) Lepsza kalibracja SOC: "pełna" od 3,41 V/ogniwo (27,3 V dla 24 V) przy prądzie
+     < 3% pojemności przez 2 min (wcześniej 27,6 V = float, rzadko osiągane); >= 3,49 V/ogniwo
+     (korektor) przez 5 min -> min. 98%; < 2,95 V/ogniwo pod obciążeniem przez 1 min -> max 5%.
 */
 
 #include <WiFi.h>
@@ -78,7 +81,7 @@
 #include <esp_system.h>
 #include <esp_timer.h>
 
-const char* FW_VER = "2026.12.13.1";   // poprawki z 13.12.2026 - opis na górze pliku
+const char* FW_VER = "2026.12.17.1";   // poprawki z 17.12.2026 - opis na górze pliku
 
 // ====== Ochrona przed wadliwą aktualizacją (automatyczny powrót do poprzedniej wersji) ======
 // Po aktualizacji nowa wersja startuje "na próbę". Jeśli zawiesi się/zrestartuje, zanim
@@ -2469,12 +2472,21 @@ void socTrack(unsigned long dt) {
   }
   float i = bat_current * batSign;                  // + ładowanie, - rozładowanie [A]
   socE += i * dt / 36000.0f / batAh;                // A * ms -> % pojemności
-  static unsigned long fullT = 0;
-  float fullV = (batNomV < 18 ? 4 : batNomV < 36 ? 8 : 16) * 3.45f;   // LiFePO4: 3,45 V/ogniwo
-  if (bat_voltage >= fullV && i >= 0 && i < batAh * 0.03f) {
+  static unsigned long fullT = 0, eqT = 0, lowT = 0;
+  int cells = batNomV < 18 ? 4 : batNomV < 36 ? 8 : 16;               // LiFePO4: ogniwa w szeregu
+  // 17.12.2026: "pelna" juz od 3,41 V/ogniwo (27,3 V dla 24 V) - float bywa minimalnie ponizej progu
+  if (bat_voltage >= cells * 3.41f && i >= 0 && i < batAh * 0.03f) {
     if (!fullT) fullT = millis();
-    if (millis() - fullT > 120000UL) socE = 100;    // koniec ładowania = 100%
+    if (millis() - fullT > 120000UL) socE = 100;    // koniec ladowania = 100%
   } else fullT = 0;
+  if (bat_voltage >= cells * 3.49f && i > 0) {      // napiecie korektora (28 V) = prawie pelna
+    if (!eqT) eqT = millis();
+    if (millis() - eqT > 300000UL && socE < 98) socE = 98;
+  } else eqT = 0;
+  if (bat_voltage < cells * 2.95f && i < 0) {       // poniżej "powrotu po niskim napieciu" = prawie pusta
+    if (!lowT) lowT = millis();
+    if (millis() - lowT > 60000UL && socE > 5) socE = 5;
+  } else lowT = 0;
   socE = constrain(socE, 0.0f, 100.0f);
 }
 
