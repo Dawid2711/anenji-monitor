@@ -137,7 +137,7 @@ MAX485 GND ──► GND ESP32
 ## 🔧 GitHub OTA Configuration
 
 On GitHub (branch `main`) two files are required:
-- `version.txt` — single line, e.g. `2026.12.13.1`
+- `version.txt` — single line, e.g. `2026.12.17.1`
 - `firmware.bin` — compiled `.ino.bin` (Arduino: *Sketch → Export compiled Binary*)
 
 **Order:** upload `firmware.bin` first, then `version.txt`.  
@@ -183,6 +183,7 @@ Toolbar button **LIVE/DEMO**. DEMO generates sinusoidal data (day/night, clouds,
 
 | Version | Date | Key Changes |
 |---------|------|-------------|
+| **2026.12.17.1** | 2026-12-17 | Better battery SOC calibration: full from 3.41 V/cell, equalization and low-voltage corrections |
 | **2026.12.13.1** | 2026-12-13 | Battery capacity [Ah] and voltage [V] in Settings: own SOC from battery current (better for LiFePO4), energy in battery and time left / time to full |
 | **2026.12.06.3** | 2026-12-06 | Diagnostics in Settings → WiFi (uptime, reset reason, WiFi drops, RAM) |
 | **2026.12.06.2** | 2026-12-06 | WiFi signal indicator in the header |
@@ -217,7 +218,7 @@ If you fix something useful — PR welcome! 🙌
 
 > **Author:** Dawid (GitHub: [@Dawid2711](https://github.com/Dawid2711))  
 > **Repo:** `github.com/Dawid2711/anenji-monitor`  
-> **Version:** `2026.12.13.1` (format `YYYY.MM.DD.N` — N-th patch of that day)
+> **Version:** `2026.12.17.1` (format `YYYY.MM.DD.N` — N-th patch of that day)
 
 ---
 
@@ -354,7 +355,7 @@ MAX485 GND ──► GND ESP32
 ## 🔧 Konfiguracja GitHub OTA (automatyczne aktualizacje)
 
 W repozytorium na GitHubie (branch `main`) muszą być dwa pliki:
-- `version.txt` — jedna linia, np. `2026.12.13.1`
+- `version.txt` — jedna linia, np. `2026.12.17.1`
 - `firmware.bin` — skompilowany `.ino.bin` (Arduino: *Szkic → Eksportuj skompilowany plik binarny*)
 
 **Kolejność:** najpierw `firmware.bin`, potem `version.txt`.  
@@ -400,6 +401,7 @@ W pasku narzędzi przycisk **LIVE/DEMO**. W DEMO generowane są sinusoidalne dan
 
 | Wersja | Data | Główne zmiany |
 |--------|------|---------------|
+| **2026.12.17.1** | 2026-12-17 | Lepsza kalibracja % baterii: „pełna” od 3,41 V/ogniwo, korekty przy korektorze i niskim napięciu |
 | **2026.12.13.1** | 2026-12-13 | Bateria w Ustawieniach: pojemność [Ah] i napięcie [V] — własny SOC z prądu baterii (dokładniejszy dla LiFePO4), energia w baterii i czas pracy / do naładowania |
 | **2026.12.06.3** | 2026-12-06 | Diagnostyka w Ustawienia → WiFi (czas pracy, przyczyna restartu, zerwania WiFi, RAM) |
 | **2026.12.06.2** | 2026-12-06 | Wskaźnik zasięgu WiFi w nagłówku |
@@ -434,4 +436,4 @@ Jeśli poprawisz coś sensownego — PR mile widziany! 🙌
 
 > **Autor:** Dawid (GitHub: [@Dawid2711](https://github.com/Dawid2711))  
 > **Repo:** `github.com/Dawid2711/anenji-monitor`  
-> **Wersja:** `2026.12.13.1` (format `YYYY.MM.DD.N` — N-ta poprawka tego dnia)
+> **Wersja:** `2026.12.17.1` (format `YYYY.MM.DD.N` — N-ta poprawka tego dnia)
