@@ -138,7 +138,7 @@ MAX485 GND ──► GND ESP32
 ## 🔧 GitHub OTA Configuration
 
 On GitHub (branch `main`) two files are required:
-- `version.txt` — single line, e.g. `2026.12.26.2`
+- `version.txt` — single line, e.g. `2026.12.26.3`
 - `firmware.bin` — compiled `.ino.bin` (Arduino: *Sketch → Export compiled Binary*)
 
 **Order:** upload `firmware.bin` first, then `version.txt`.  
@@ -184,6 +184,7 @@ Toolbar button **LIVE/DEMO**. DEMO generates sinusoidal data (day/night, clouds,
 
 | Version | Date | Key Changes |
 |---------|------|-------------|
+| **2026.12.26.3** | 2026-12-26 | "Release BMS for 5 minutes" button (for the phone app) and a 24 h battery chart: % and temperature |
 | **2026.12.26.2** | 2026-12-26 | JBD BMS over Bluetooth: battery %, current, cells, temperatures, cycles, protections; source of % shown on the diagram. **Needs the Minimal SPIFFS partition scheme – flash older installs over USB** (on-device history is erased) |
 | **2026.12.17.2** | 2026-12-17 | "Current battery %" field in Settings (one-time set from BMS) and "balance since full" in Ah |
 | **2026.12.17.1** | 2026-12-17 | Better battery SOC calibration: full from 3.41 V/cell, equalization and low-voltage corrections |
@@ -221,7 +222,7 @@ If you fix something useful — PR welcome! 🙌
 
 > **Author:** Dawid (GitHub: [@Dawid2711](https://github.com/Dawid2711))  
 > **Repo:** `github.com/Dawid2711/anenji-monitor`  
-> **Version:** `2026.12.26.2` (format `YYYY.MM.DD.N` — N-th patch of that day)
+> **Version:** `2026.12.26.3` (format `YYYY.MM.DD.N` — N-th patch of that day)
 
 ---
 
@@ -359,7 +360,7 @@ MAX485 GND ──► GND ESP32
 ## 🔧 Konfiguracja GitHub OTA (automatyczne aktualizacje)
 
 W repozytorium na GitHubie (branch `main`) muszą być dwa pliki:
-- `version.txt` — jedna linia, np. `2026.12.26.2`
+- `version.txt` — jedna linia, np. `2026.12.26.3`
 - `firmware.bin` — skompilowany `.ino.bin` (Arduino: *Szkic → Eksportuj skompilowany plik binarny*)
 
 **Kolejność:** najpierw `firmware.bin`, potem `version.txt`.  
@@ -405,6 +406,7 @@ W pasku narzędzi przycisk **LIVE/DEMO**. W DEMO generowane są sinusoidalne dan
 
 | Wersja | Data | Główne zmiany |
 |--------|------|---------------|
+| **2026.12.26.3** | 2026-12-26 | Przycisk „Zwolnij BMS na 5 minut” (dla aplikacji w telefonie) i wykres baterii z 24 h: % i temperatura |
 | **2026.12.26.2** | 2026-12-26 | Odczyt BMS JBD przez Bluetooth: % baterii, prąd, ogniwa, temperatury, cykle, zabezpieczenia; na schemacie źródło %. **Wymaga układu pamięci Minimal SPIFFS – starsze instalacje wgraj kablem USB** (historia na ESP się wyczyści) |
 | **2026.12.17.2** | 2026-12-17 | Pole „Aktualny % baterii” w Ustawieniach (jednorazowo wg BMS) i „Bilans od pełnej” w Ah |
 | **2026.12.17.1** | 2026-12-17 | Lepsza kalibracja % baterii: „pełna” od 3,41 V/ogniwo, korekty przy korektorze i niskim napięciu |
@@ -442,4 +444,4 @@ Jeśli poprawisz coś sensownego — PR mile widziany! 🙌
 
 > **Autor:** Dawid (GitHub: [@Dawid2711](https://github.com/Dawid2711))  
 > **Repo:** `github.com/Dawid2711/anenji-monitor`  
-> **Wersja:** `2026.12.26.2` (format `YYYY.MM.DD.N` — N-ta poprawka tego dnia)
+> **Wersja:** `2026.12.26.3` (format `YYYY.MM.DD.N` — N-ta poprawka tego dnia)
