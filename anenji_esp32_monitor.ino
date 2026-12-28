@@ -70,6 +70,9 @@
   15. (2026.12.26.3) Przycisk "Zwolnij BMS na 5 minut" (dla aplikacji w telefonie) i wykres
       baterii z 24 h: % i temperatura.
   16. (2026.12.26.4) Dymek z godziną i wartościami po najechaniu na wykres baterii.
+  17. (2026.12.28.1) Aktualizacje z GitHuba sprawdzają certyfikat serwera. Do liczników energii
+      idą tylko świeżo odczytane wartości. BMS bez napięć ogniw nie pokazuje zer. Wgrywanie z
+      przeglądarki wyłącza Bluetooth. Drobne poprawki (ramka Modbus, pasek wersji, temperatura).
 */
 
 #include <WiFi.h>
@@ -89,7 +92,7 @@
 #include <esp_timer.h>
 #include <NimBLEDevice.h>   // biblioteka "NimBLE-Arduino" (h2zero) - odczyt BMS przez Bluetooth
 
-const char* FW_VER = "2026.12.26.4";   // poprawki z 26.12.2026 - opis na górze pliku
+const char* FW_VER = "2026.12.28.1";   // poprawki z 28.12.2026 - opis na górze pliku
 
 // ====== Ochrona przed wadliwą aktualizacją (automatyczny powrót do poprzedniej wersji) ======
 // Po aktualizacji nowa wersja startuje "na próbę". Jeśli zawiesi się/zrestartuje, zanim
@@ -190,7 +193,7 @@ private:
     if (_post) _post();
 
     const size_t want = 5 + 2 * n;                     // id fn len dane... crc crc
-    uint8_t r[5 + 2 * MAX_REGS];
+    uint8_t r[5 + 2 * MAX_REGS] = {};
     size_t got = 0;
     uint32_t byteUs = 11000000UL / _baud;              // 11 bitów na znak
     uint32_t gapMs  = byteUs * 4 / 1000 + 3;           // cisza po ramce = koniec odpowiedzi
@@ -399,7 +402,7 @@ static void ghCheckStart() {
   if (WiFi.status() != WL_CONNECTED) { ghCheckErr = -1; ghCheckMsg = "Brak polaczenia WiFi"; return; }
   ghCheckErr = 0; ghCheckMsg = "Sprawdzam wersje...";
   WiFiClientSecure client;
-  client.setInsecure();
+  client.useBuiltinCACertBundle();   // 28.12.2026: sprawdzamy, czy to naprawdę GitHub
   client.setTimeout(15000);
   HTTPClient http;
   http.useHTTP10(true);
@@ -414,7 +417,7 @@ static void ghCheckStart() {
     ghNewVer = verCmp(v, String(FW_VER)) > 0;
     ghDone(true, ghNewVer ? "Dostepna: " + v : "Jestes na najnowszej: " + String(FW_VER));
   } else {
-    ghDone(false, "HTTP " + String(code));
+    ghDone(false, code < 0 ? "Blad polaczenia lub certyfikatu (" + String(code) + ")" : "HTTP " + String(code));
   }
   http.end();
 }
@@ -435,14 +438,14 @@ static void ghUpdateStart() {
   saveState(); saveHist();
 
   WiFiClientSecure client;
-  client.setInsecure();
+  client.useBuiltinCACertBundle();   // 28.12.2026: sprawdzamy, czy to naprawdę GitHub
   client.setTimeout(60000);
   HTTPClient http;
   http.setTimeout(60000);
   http.useHTTP10(true);   // bez "chunked" i keep-alive - czysty strumień pliku
   if (!http.begin(client, ghBinUrl())) { ghDone(false, "Blad polaczenia"); return; }
   int code = http.GET();
-  if (code != HTTP_CODE_OK) { http.end(); ghDone(false, "HTTP " + String(code)); return; }
+  if (code != HTTP_CODE_OK) { http.end(); ghDone(false, code < 0 ? "Blad polaczenia lub certyfikatu (" + String(code) + ")" : "HTTP " + String(code)); return; }
 
   int len = http.getSize();   // -1 jesli serwer nie podal rozmiaru
   if (len > 0 && len < 100000) {
@@ -2249,6 +2252,8 @@ static void bmsRead() {
     if (bmsAsk(wr, 0x04, bmsRaw04, sizeof(bmsRaw04))) {
       int c = bmsRx[3] / 2;
       for (int k = 0; k < c && k < 24; k++) n.mv[k] = bmsU16(bmsRx + 4, 2 * k);
+    } else {
+      n.cells = 0;   // bez napięć ogniw lepiej nic niż same zera
     }
     portENTER_CRITICAL(&bmsMux);
     bmsD = n;
@@ -2452,6 +2457,7 @@ void batLogTick() {
   if (soc < 0) return;
   uint32_t slot = (uint32_t)n / 300;
   BatPt& p = batLog[slot % BATLOG_N];
+  if (temp == -128 && p.slot == slot) temp = p.temp;   // nie kasuj temperatury zapisanej wcześniej w tych 5 minutach
   p.slot = slot; p.soc = (int8_t)constrain((int)lroundf(soc), 0, 100); p.temp = (int8_t)temp;
   if (millis() - lastW >= 1800000UL) { lastW = millis(); batLogSave(); }
 }
@@ -2494,7 +2500,7 @@ String dataJson() {
   j += ",\"ip\":\"" + currentIp() + "\"";
   j += String(",\"ap\":") + (apActive ? "true" : "false");
   j += ",\"ver\":\"" + String(FW_VER) + "\"";
-  j += ",\"nv\":\"" + (ghNewVer && !ghUpdating ? jesc(ghLatest) : String("")) + "\"";   // nowa wersja na GitHubie (pasek na stronie)
+  j += ",\"nv\":\"" + (ghNewVer && ghEnable && !ghUpdating ? jesc(ghLatest) : String("")) + "\"";   // nowa wersja na GitHubie (pasek na stronie)
   j += ",\"time\":\"" + String(tbuf) + "\"";
   j += String(",\"ok\":") + (modbusOk ? "true" : "false") + "}";
   return j;
@@ -2721,7 +2727,7 @@ void handleOtaUpload() {
     if (!otaAuth) { otaErr = "Zle haslo OTA"; return; }
     if (!otaConfirmed) { otaErr = "Poczekaj minute po starcie i sprobuj ponownie"; otaAuth = false; return; }
     saveState(); saveHist(); batLogSave();
-    bmsHold = true;                          // bez Bluetooth w trakcie wgrywania
+    bmsPause();                              // wyłącza Bluetooth i zwalnia pamięć na czas wgrywania
     if (!Update.begin(UPDATE_SIZE_UNKNOWN)) otaErr = "Brak miejsca / zly schemat partycji";
   } else if (up.status == UPLOAD_FILE_WRITE) {
     if (!otaAuth || otaErr.length()) return;
@@ -3218,10 +3224,14 @@ void loop() {
     if (modbusOk) {
       socTrack(dt);
       double h = dt / 3600000.0;
-      pv_wh   += pv_power * h;
-      load_wh += load_power * h;
-      grid_wh += grid_power * h;
-      if (bat_power > 0) pv_bat_wh += bat_power * h;
+      // 28.12.2026: do liczników tylko to, co odczytało się w tym cyklu (nie stara wartość)
+      bool okPv = sigs[S_PV].st == 1, okLd = sigs[S_LOAD].st == 1;
+      bool okBt = sigs[S_BV].st == 1 && sigs[S_BC].st == 1;
+      bool okGr = sigs[S_GRID].st == 1 || (int)op_mode == 3 || (okPv && okLd && okBt);   // sieć bywa wyliczana z reszty
+      if (okPv) pv_wh   += pv_power * h;
+      if (okLd) load_wh += load_power * h;
+      if (okGr) grid_wh += grid_power * h;
+      if (okBt && bat_power > 0) pv_bat_wh += bat_power * h;
       float bt = bat_power > 0 ? bat_power : 0;   // wykres: tylko ładowanie
       accPv += pv_power; accLd += load_power; accGr += grid_power; accBt += bt; accN++;
       accS_pv += pv_power; accS_ld += load_power; accS_gr += grid_power; accS_bt += bt; accS_n++;
