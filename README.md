@@ -138,7 +138,7 @@ MAX485 GND ──► GND ESP32
 ## 🔧 GitHub OTA Configuration
 
 On GitHub (branch `main`) two files are required:
-- `version.txt` — single line, e.g. `2026.12.28.1`
+- `version.txt` — single line, e.g. `2027.01.01.1`
 - `firmware.bin` — compiled `.ino.bin` (Arduino: *Sketch → Export compiled Binary*)
 
 **Order:** upload `firmware.bin` first, then `version.txt`.  
@@ -184,6 +184,7 @@ Toolbar button **LIVE/DEMO**. DEMO generates sinusoidal data (day/night, clouds,
 
 | Version | Date | Key Changes |
 |---------|------|-------------|
+| **2027.01.01.1** | 2027-01-01 | Setting "what to show for the battery" (inverter + BMS, BMS only, inverter only) and an Inverter / BMS comparison table |
 | **2026.12.28.1** | 2026-12-28 | GitHub updates verify the server certificate; fixes to energy counters, BMS, browser upload and minor ones |
 | **2026.12.26.4** | 2026-12-26 | Tooltip with time, % and temperature on the battery chart |
 | **2026.12.26.3** | 2026-12-26 | "Release BMS for 5 minutes" button (for the phone app) and a 24 h battery chart: % and temperature |
@@ -224,7 +225,7 @@ If you fix something useful — PR welcome! 🙌
 
 > **Author:** Dawid (GitHub: [@Dawid2711](https://github.com/Dawid2711))  
 > **Repo:** `github.com/Dawid2711/anenji-monitor`  
-> **Version:** `2026.12.28.1` (format `YYYY.MM.DD.N` — N-th patch of that day)
+> **Version:** `2027.01.01.1` (format `YYYY.MM.DD.N` — N-th patch of that day)
 
 ---
 
@@ -362,7 +363,7 @@ MAX485 GND ──► GND ESP32
 ## 🔧 Konfiguracja GitHub OTA (automatyczne aktualizacje)
 
 W repozytorium na GitHubie (branch `main`) muszą być dwa pliki:
-- `version.txt` — jedna linia, np. `2026.12.28.1`
+- `version.txt` — jedna linia, np. `2027.01.01.1`
 - `firmware.bin` — skompilowany `.ino.bin` (Arduino: *Szkic → Eksportuj skompilowany plik binarny*)
 
 **Kolejność:** najpierw `firmware.bin`, potem `version.txt`.  
@@ -408,6 +409,7 @@ W pasku narzędzi przycisk **LIVE/DEMO**. W DEMO generowane są sinusoidalne dan
 
 | Wersja | Data | Główne zmiany |
 |--------|------|---------------|
+| **2027.01.01.1** | 2027-01-01 | Ustawienie „Co pokazywać przy baterii” (falownik + BMS, tylko BMS, tylko falownik) i tabelka Falownik / BMS |
 | **2026.12.28.1** | 2026-12-28 | Aktualizacje z GitHuba sprawdzają certyfikat serwera; poprawki liczników energii, BMS, wgrywania z przeglądarki i drobne |
 | **2026.12.26.4** | 2026-12-26 | Dymek z godziną, % i temperaturą po najechaniu na wykres baterii |
 | **2026.12.26.3** | 2026-12-26 | Przycisk „Zwolnij BMS na 5 minut” (dla aplikacji w telefonie) i wykres baterii z 24 h: % i temperatura |
@@ -448,4 +450,4 @@ Jeśli poprawisz coś sensownego — PR mile widziany! 🙌
 
 > **Autor:** Dawid (GitHub: [@Dawid2711](https://github.com/Dawid2711))  
 > **Repo:** `github.com/Dawid2711/anenji-monitor`  
-> **Wersja:** `2026.12.28.1` (format `YYYY.MM.DD.N` — N-ta poprawka tego dnia)
+> **Wersja:** `2027.01.01.1` (format `YYYY.MM.DD.N` — N-ta poprawka tego dnia)
